@@ -3,27 +3,37 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AI Prompt 智能寶庫</title>
+    <title>AI Prompt 智能寶庫｜內部策略資料庫</title>
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- FontAwesome Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <!-- Google Fonts: Noto Sans TC -->
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <!-- Google Fonts: Noto Serif TC (display) + Noto Sans TC (body) -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;500;600;700;900&family=Noto+Sans+TC:wght@300;400;500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet">
     <script>
         tailwind.config = {
             theme: {
                 extend: {
                     fontFamily: {
+                        serif: ['"Noto Serif TC"', '"Cormorant Garamond"', 'serif'],
                         sans: ['"Noto Sans TC"', 'Inter', 'sans-serif'],
                     },
                     colors: {
-                        brand: {
-                            50: '#eff6ff',
-                            100: '#dbeafe',
-                            500: '#3b82f6',
-                            600: '#1d4ed8',
-                            700: '#1d4ed8',
+                        navy: {
+                            950: '#080D16',
+                            900: '#0B121F',
+                            800: '#111A2B',
+                            700: '#182338',
+                            600: '#223049',
+                        },
+                        gold: {
+                            50:  '#FBF6E9',
+                            200: '#EBD8A6',
+                            300: '#DDC896',
+                            400: '#D3B673',
+                            500: '#C6A15C',
+                            600: '#AD8949',
+                            700: '#8C6D38',
                         }
                     }
                 }
@@ -31,89 +41,148 @@
         }
     </script>
     <style>
+        body {
+            background-color: #0B121F;
+            background-image:
+                radial-gradient(circle at 15% 0%, rgba(198,161,92,0.07), transparent 45%),
+                radial-gradient(circle at 85% 100%, rgba(198,161,92,0.05), transparent 40%);
+        }
+        .hairline {
+            background: linear-gradient(90deg, transparent 0%, rgba(198,161,92,0.7) 20%, rgba(198,161,92,0.7) 80%, transparent 100%);
+            height: 1px;
+        }
+        .eyebrow {
+            letter-spacing: 0.28em;
+        }
         /* Custom scrollbar for prompt preview cards */
         .prompt-scroll::-webkit-scrollbar {
             width: 5px;
         }
         .prompt-scroll::-webkit-scrollbar-track {
-            background: #f1f5f9;
-            border-radius: 4px;
+            background: transparent;
         }
         .prompt-scroll::-webkit-scrollbar-thumb {
-            background: #cbd5e1;
+            background: rgba(198,161,92,0.35);
             border-radius: 4px;
         }
         .prompt-scroll::-webkit-scrollbar-thumb:hover {
-            background: #94a3b8;
+            background: rgba(198,161,92,0.6);
         }
-        .card-top-accent {
-            border-top: 5px solid #a855f7;
+        .dossier-card {
+            background: linear-gradient(180deg, #111A2B 0%, #0E1626 100%);
+            border: 1px solid rgba(198,161,92,0.18);
+            position: relative;
+        }
+        .dossier-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, rgba(198,161,92,0) 0%, #C6A15C 50%, rgba(198,161,92,0) 100%);
+            opacity: 0.7;
+        }
+        .dossier-card:hover {
+            border-color: rgba(198,161,92,0.45);
+            box-shadow: 0 18px 40px -20px rgba(0,0,0,0.7), 0 0 0 1px rgba(198,161,92,0.08);
+        }
+        .index-no {
+            font-variant-numeric: tabular-nums;
+            letter-spacing: 0.05em;
+        }
+        .gold-btn {
+            background: transparent;
+            border: 1px solid rgba(198,161,92,0.55);
+            color: #DDC896;
+            transition: all 0.25s ease;
+        }
+        .gold-btn:hover {
+            background: rgba(198,161,92,0.12);
+            border-color: #C6A15C;
+            color: #F3E4BC;
+        }
+        .tag-pill {
+            border: 1px solid rgba(198,161,92,0.25);
+            color: #A9B4C6;
+        }
+        .tag-pill.active {
+            background: linear-gradient(180deg, #D3B673, #AD8949);
+            border-color: #D3B673;
+            color: #0B121F;
+        }
+        .tag-pill:not(.active):hover {
+            border-color: rgba(198,161,92,0.55);
+            color: #EBD8A6;
+        }
+        ::selection {
+            background: rgba(198,161,92,0.35);
         }
     </style>
 </head>
-<body class="bg-slate-100/80 min-h-screen text-slate-800 font-sans antialiased pb-16">
+<body class="min-h-screen text-slate-200 font-sans antialiased pb-16">
 
     <!-- Toast Notification -->
-    <div id="toast" class="fixed bottom-6 right-6 z-50 transform translate-y-20 opacity-0 transition-all duration-300 ease-out flex items-center bg-slate-900 text-white px-5 py-3.5 rounded-xl shadow-2xl space-x-3 pointer-events-none">
-        <i class="fa-solid fa-circle-check text-green-400 text-lg"></i>
-        <span id="toast-message" class="font-medium text-sm">已成功複製 Prompt 到剪貼簿！</span>
+    <div id="toast" class="fixed bottom-6 right-6 z-50 transform translate-y-20 opacity-0 transition-all duration-300 ease-out flex items-center bg-navy-800 border border-gold-500/40 text-gold-50 px-5 py-3.5 rounded-md shadow-2xl space-x-3 pointer-events-none">
+        <i class="fa-solid fa-circle-check text-gold-400 text-lg"></i>
+        <span id="toast-message" class="font-medium text-sm tracking-wide">已成功複製 Prompt 到剪貼簿！</span>
     </div>
 
     <!-- Main Container -->
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
-        
-        <!-- Header Section -->
-        <header class="text-center mb-8">
-            <h1 class="text-3xl md:text-4xl font-extrabold text-slate-900 tracking-tight flex items-center justify-center gap-2">
-                <span>🚀</span> AI Prompt 智能寶庫
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12">
+
+        <!-- Masthead / Header Section -->
+        <header class="text-center mb-10">
+            <p class="eyebrow text-gold-500/80 text-[11px] font-semibold uppercase mb-3">Confidential &middot; Internal Reference Library</p>
+            <h1 class="text-3xl md:text-5xl font-serif font-bold text-gold-50 tracking-wide">
+                AI Prompt <span class="text-gold-400">智能寶庫</span>
             </h1>
-            <div class="mt-2.5 flex items-center justify-center text-sm text-slate-500">
-                <a id="sheet-link" 
-                   href="https://docs.google.com/spreadsheets/d/1T-bkBpkMPGaXmQ63nRaPMc8wybP9d4cNWE7KU54VKhg/edit?usp=sharing" 
-                   target="_blank" 
-                   rel="noopener noreferrer" 
-                   class="inline-flex items-center gap-1.5 hover:text-blue-600 transition-colors font-medium hover:underline">
-                    <span>📁</span> 開啟原始資料 Google Sheet
-                    <i class="fa-solid fa-arrow-up-right-from-square text-xs ml-0.5 text-slate-400"></i>
+            <div class="hairline w-40 md:w-64 mx-auto mt-5 mb-4"></div>
+            <div class="flex items-center justify-center text-sm text-slate-400">
+                <a id="sheet-link"
+                   href="https://docs.google.com/spreadsheets/d/1T-bkBpkMPGaXmQ63nRaPMc8wybP9d4cNWE7KU54VKhg/edit?usp=sharing"
+                   target="_blank"
+                   rel="noopener noreferrer"
+                   class="inline-flex items-center gap-2 hover:text-gold-300 transition-colors font-medium tracking-wide">
+                    <i class="fa-regular fa-folder-open text-gold-500/70"></i> 開啟原始資料 Google Sheet
+                    <i class="fa-solid fa-arrow-up-right-from-square text-[10px] ml-0.5 text-slate-500"></i>
                 </a>
             </div>
         </header>
 
         <!-- Search Bar Section -->
-        <div class="max-w-xl mx-auto mb-6">
+        <div class="max-w-xl mx-auto mb-8">
             <div class="relative flex items-center">
-                <i class="fa-solid fa-magnifying-glass absolute left-4 text-slate-400 text-base"></i>
-                <input type="text" 
-                       id="search-input" 
-                       placeholder="搜尋提示詞..." 
-                       class="w-full pl-11 pr-10 py-3 bg-white rounded-full border border-slate-200/80 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm text-slate-800 placeholder-slate-400 transition-all">
-                <button id="clear-search" class="absolute right-3 text-slate-400 hover:text-slate-600 hidden p-1">
+                <i class="fa-solid fa-magnifying-glass absolute left-4 text-gold-500/60 text-base"></i>
+                <input type="text"
+                       id="search-input"
+                       placeholder="搜尋提示詞檔案..."
+                       class="w-full pl-11 pr-10 py-3 bg-navy-800/80 rounded-md border border-gold-500/20 shadow-inner focus:outline-none focus:ring-1 focus:ring-gold-400 focus:border-gold-400/60 text-sm text-slate-100 placeholder-slate-500 transition-all font-sans">
+                <button id="clear-search" class="absolute right-3 text-slate-500 hover:text-gold-300 hidden p-1">
                     <i class="fa-solid fa-xmark text-sm"></i>
                 </button>
             </div>
         </div>
 
         <!-- Filter Tags Bar -->
-        <div class="max-w-5xl mx-auto mb-10">
+        <div class="max-w-5xl mx-auto mb-12">
             <div id="category-tags" class="flex flex-wrap items-center justify-center gap-2 md:gap-2.5">
                 <!-- Dynamic Tags render here -->
-                <button class="px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium transition-all bg-blue-600 text-white shadow-sm">全部</button>
+                <button class="tag-pill active px-4 py-1.5 rounded-sm text-xs sm:text-sm font-semibold tracking-wide transition-all">全部</button>
             </div>
         </div>
 
         <!-- Section Title & Status Indicator -->
-        <div class="flex items-center justify-between mb-6 pb-2 border-b border-slate-200/60">
-            <div class="flex items-center gap-2">
-                <span class="text-xl">🧠</span>
-                <h2 id="section-heading" class="text-xl font-bold text-slate-800">AI 協思</h2>
-                <span id="card-count" class="text-xs bg-slate-200 text-slate-600 px-2 py-0.5 rounded-full font-semibold ml-1">0</span>
-            </div>
-            
+        <div class="flex items-center justify-between mb-7 pb-3 border-b border-gold-500/15">
             <div class="flex items-center gap-3">
-                <span id="data-status" class="text-xs text-slate-400 flex items-center gap-1.5">
-                    <i class="fa-solid fa-arrows-rotate animate-spin text-blue-500"></i> 讀取 Google Sheet 中...
+                <i class="fa-solid fa-scroll text-gold-500/80 text-lg"></i>
+                <h2 id="section-heading" class="text-xl font-serif font-bold text-gold-50 tracking-wide">AI 協思</h2>
+                <span id="card-count" class="text-[11px] border border-gold-500/40 text-gold-300 px-2 py-0.5 rounded-sm font-semibold ml-1 tracking-wider">0</span>
+            </div>
+
+            <div class="flex items-center gap-3">
+                <span id="data-status" class="text-xs text-slate-500 flex items-center gap-1.5">
+                    <i class="fa-solid fa-arrows-rotate animate-spin text-gold-400"></i> 讀取 Google Sheet 中...
                 </span>
-                <button id="sync-btn" title="重新讀取資料" class="text-xs text-slate-500 hover:text-blue-600 bg-white border border-slate-200 hover:border-slate-300 px-2.5 py-1 rounded-md transition-all shadow-sm">
+                <button id="sync-btn" title="重新讀取資料" class="text-xs text-slate-400 hover:text-gold-300 bg-navy-800/60 border border-gold-500/20 hover:border-gold-500/50 px-2.5 py-1 rounded-sm transition-all">
                     <i class="fa-solid fa-rotate-right mr-1"></i>重新同步
                 </button>
             </div>
@@ -125,16 +194,22 @@
         </div>
 
         <!-- Empty State -->
-        <div id="empty-state" class="hidden text-center py-16 bg-white rounded-2xl shadow-sm border border-slate-100 my-4">
-            <div class="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-4 text-slate-400">
+        <div id="empty-state" class="hidden text-center py-16 bg-navy-800/60 rounded-md border border-gold-500/15 my-4">
+            <div class="w-16 h-16 border border-gold-500/30 rounded-full flex items-center justify-center mx-auto mb-4 text-gold-500/70">
                 <i class="fa-solid fa-magnifying-glass text-2xl"></i>
             </div>
-            <h3 class="text-lg font-bold text-slate-700">找不到符合條件的提示詞</h3>
-            <p class="text-sm text-slate-400 mt-1">請嘗試更換關鍵字或點擊「全部」標籤</p>
-            <button id="reset-filter-btn" class="mt-4 px-4 py-2 bg-blue-50 text-blue-600 font-medium text-xs rounded-lg hover:bg-blue-100 transition-colors">
+            <h3 class="text-lg font-serif font-bold text-gold-50">找不到符合條件的提示詞</h3>
+            <p class="text-sm text-slate-500 mt-1">請嘗試更換關鍵字或點擊「全部」標籤</p>
+            <button id="reset-filter-btn" class="mt-4 px-4 py-2 gold-btn font-medium text-xs rounded-sm tracking-wide">
                 重設篩選條件
             </button>
         </div>
+
+        <!-- Footer -->
+        <footer class="mt-16 text-center">
+            <div class="hairline w-24 mx-auto mb-4"></div>
+            <p class="text-[11px] text-slate-600 tracking-widest uppercase">AI Workstation &middot; Internal Use Only</p>
+        </footer>
 
     </div>
 
@@ -281,12 +356,12 @@
         }
 
         async function fetchSheetData() {
-            dataStatus.innerHTML = `<i class="fa-solid fa-arrows-rotate animate-spin text-blue-500"></i> 讀取 Google Sheet 中...`;
-            
+            dataStatus.innerHTML = `<i class="fa-solid fa-arrows-rotate animate-spin text-gold-400"></i> 讀取 Google Sheet 中...`;
+
             try {
                 const response = await fetch(GOOGLE_SHEET_CSV_URL);
                 if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
-                
+
                 const csvText = await response.text();
                 const parsedRows = parseCSV(csvText);
 
@@ -294,7 +369,7 @@
                     // Assuming columns: Category (0), Title (1), Prompt (2) or similar layout
                     const items = [];
                     const headers = parsedRows[0].map(h => h.toLowerCase());
-                    
+
                     // Identify column indexes based on header or fallback to order
                     let catIdx = -1;
                     let titleIdx = -1;
@@ -336,7 +411,7 @@
 
                     if (items.length > 0) {
                         promptData = items;
-                        dataStatus.innerHTML = `<i class="fa-solid fa-cloud-check text-green-500"></i> 已連線至 Google Sheet (${items.length} 筆)`;
+                        dataStatus.innerHTML = `<i class="fa-solid fa-check text-gold-400"></i> 已連線至 Google Sheet (${items.length} 筆)`;
                     } else {
                         throw new Error("Parsed zero items");
                     }
@@ -346,7 +421,7 @@
             } catch (err) {
                 console.warn("Could not load Google Sheet dynamically, using fallback preset data:", err);
                 promptData = FALLBACK_DATA;
-                dataStatus.innerHTML = `<i class="fa-solid fa-circle-check text-slate-400"></i> 使用內建預設資料庫 (${promptData.length} 筆)`;
+                dataStatus.innerHTML = `<i class="fa-solid fa-circle-check text-slate-500"></i> 使用內建預設資料庫 (${promptData.length} 筆)`;
             }
 
             renderCategoryTags();
@@ -356,15 +431,13 @@
         function renderCategoryTags() {
             // Extract unique categories
             const categories = ["全部", ...new Set(promptData.map(item => item.category).filter(Boolean))];
-            
+
             categoryTagsContainer.innerHTML = categories.map(cat => {
                 const isActive = cat === selectedCategory;
-                const activeClasses = "bg-blue-600 text-white shadow-sm ring-2 ring-blue-600/30";
-                const inactiveClasses = "bg-white text-slate-600 hover:bg-slate-50 border border-slate-200/80 hover:border-slate-300";
-                
+
                 return `
-                    <button onclick="selectCategory('${cat}')" 
-                            class="px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium transition-all ${isActive ? activeClasses : inactiveClasses}">
+                    <button onclick="selectCategory('${cat}')"
+                            class="tag-pill ${isActive ? 'active' : ''} px-4 py-1.5 rounded-sm text-xs sm:text-sm font-semibold tracking-wide transition-all">
                         ${cat}
                     </button>
                 `;
@@ -382,8 +455,8 @@
             // Filter data based on category and search text
             const filtered = promptData.filter(item => {
                 const matchesCategory = selectedCategory === "全部" || item.category === selectedCategory;
-                const matchesSearch = !searchQuery || 
-                    item.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
+                const matchesSearch = !searchQuery ||
+                    item.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
                     item.prompt.toLowerCase().includes(searchQuery.toLowerCase()) ||
                     item.category.toLowerCase().includes(searchQuery.toLowerCase());
                 return matchesCategory && matchesSearch;
@@ -399,39 +472,41 @@
                 emptyState.classList.add('hidden');
             }
 
-            cardsContainer.innerHTML = filtered.map(item => {
+            cardsContainer.innerHTML = filtered.map((item, idx) => {
                 // Escape HTML strings for safety
                 const safePrompt = escapeHtml(item.prompt);
                 const safeTitle = escapeHtml(item.title);
                 const safeCategory = escapeHtml(item.category);
+                const indexLabel = String(idx + 1).padStart(2, '0');
 
                 return `
-                    <div class="bg-white rounded-2xl shadow-sm hover:shadow-md transition-all duration-200 border border-slate-100 flex flex-col justify-between overflow-hidden card-top-accent group">
-                        
+                    <div class="dossier-card rounded-md shadow-lg flex flex-col justify-between overflow-hidden group">
+
                         <!-- Card Body -->
                         <div class="p-5 flex-1 flex flex-col">
-                            <!-- Category Badge -->
-                            <div>
-                                <span class="inline-block bg-sky-50 text-sky-600 text-[11px] font-semibold px-2.5 py-0.5 rounded-md mb-2">
+                            <!-- Index + Category Badge -->
+                            <div class="flex items-center justify-between mb-3">
+                                <span class="index-no text-[10px] text-gold-500/50 font-semibold">No. ${indexLabel}</span>
+                                <span class="inline-block border border-gold-500/30 text-gold-300 text-[10px] font-semibold tracking-wider px-2.5 py-0.5 rounded-sm uppercase">
                                     ${safeCategory}
                                 </span>
                             </div>
 
                             <!-- Card Title -->
-                            <h3 class="text-base font-bold text-slate-800 mb-3 group-hover:text-blue-600 transition-colors">
+                            <h3 class="text-base font-serif font-bold text-gold-50 mb-3 group-hover:text-gold-300 transition-colors">
                                 ${safeTitle}
                             </h3>
 
                             <!-- Prompt Content Box -->
-                            <div class="bg-slate-50/80 border border-slate-100 rounded-xl p-3.5 prompt-scroll overflow-y-auto max-h-48 min-h-[120px] flex-1 text-xs text-slate-600 leading-relaxed font-sans whitespace-pre-wrap selection:bg-blue-100">
+                            <div class="bg-navy-950/60 border border-gold-500/10 rounded-sm p-3.5 prompt-scroll overflow-y-auto max-h-48 min-h-[120px] flex-1 text-xs text-slate-400 leading-relaxed font-sans whitespace-pre-wrap">
                                 ${safePrompt}
                             </div>
                         </div>
 
                         <!-- Card Footer / Copy Button -->
                         <div class="px-5 pb-5 pt-1">
-                            <button onclick="copyPrompt(\`${escapeJsString(item.prompt)}\`)" 
-                                    class="w-full bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs sm:text-sm font-semibold py-2.5 rounded-xl shadow-sm hover:shadow transition-all flex items-center justify-center gap-2 group-active:scale-[0.98]">
+                            <button onclick="copyPrompt(\`${escapeJsString(item.prompt)}\`)"
+                                    class="w-full gold-btn text-xs sm:text-sm font-semibold py-2.5 rounded-sm tracking-wide flex items-center justify-center gap-2 group-active:scale-[0.98]">
                                 <i class="fa-regular fa-copy text-sm"></i>
                                 <span>複製 Prompt</span>
                             </button>
