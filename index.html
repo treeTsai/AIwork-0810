@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Prompt 智能寶庫</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts: Noto Sans TC -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans TC"', 'Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#3b82f6',
+                            600: '#1d4ed8',
+                            700: '#1d4ed8',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom scrollbar for prompt preview cards */
+        .prompt-scroll::-webkit-scrollbar {
+            width: 5px;
+        }
+        .prompt-scroll::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 4px;
+        }
+        .prompt-scroll::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        .prompt-scroll::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        .card-top-accent {
+            border-top: 5px solid #a855f7;
+        }
+    </style>
+</head>
+<body class="bg-slate-100/80 min-h-screen text-slate-800 font-sans antialiased pb-16">
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-6 right-6 z-50 transform translate-y-20 opacity-0 transition-all duration-300 ease-out flex items-center bg-slate-900 text-white px-5 py-3.5 rounded-xl shadow-2xl space-x-3 pointer-events-none">
+        <i class="fa-solid fa-circle-check text-green-400 text-lg"></i>
+        <span id="toast-message" class="font-medium text-sm">已成功複製 Prompt 到剪貼簿！</span>
+    </div>
+
+    <!-- Main Container -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
+        
+        <!-- Header Section -->
+        <header class="text-center mb-8">
+            <h1 class="text-3xl md:text-4xl font-extrabold text-slate-900 tracking-tight flex items-center justify-center gap-2">
+                <span>🚀</span> AI Prompt 智能寶庫
+            </h1>
+            <div class="mt-2.5 flex items-center justify-center text-sm text-slate-500">
+                <a id="sheet-link" 
+                   href="https://docs.google.com/spreadsheets/d/1T-bkBpkMPGaXmQ63nRaPMc8wybP9d4cNWE7KU54VKhg/edit?usp=sharing" 
+                   target="_blank" 
+                   rel="noopener noreferrer" 
+                   class="inline-flex items-center gap-1.5 hover:text-blue-600 transition-colors font-medium hover:underline">
+                    <span>📁</span> 開啟原始資料 Google Sheet
+                    <i class="fa-solid fa-arrow-up-right-from-square text-xs ml-0.5 text-slate-400"></i>
+                </a>
+            </div>
+        </header>
+
+        <!-- Search Bar Section -->
+        <div class="max-w-xl mx-auto mb-6">
+            <div class="relative flex items-center">
+                <i class="fa-solid fa-magnifying-glass absolute left-4 text-slate-400 text-base"></i>
+                <input type="text" 
+                       id="search-input" 
+                       placeholder="搜尋提示詞..." 
+                       class="w-full pl-11 pr-10 py-3 bg-white rounded-full border border-slate-200/80 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm text-slate-800 placeholder-slate-400 transition-all">
+                <button id="clear-search" class="absolute right-3 text-slate-400 hover:text-slate-600 hidden p-1">
+                    <i class="fa-solid fa-xmark text-sm"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Filter Tags Bar -->
+        <div class="max-w-5xl mx-auto mb-10">
+            <div id="category-tags" class="flex flex-wrap items-center justify-center gap-2 md:gap-2.5">
+                <!-- Dynamic Tags render here -->
+                <button class="px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium transition-all bg-blue-600 text-white shadow-sm">全部</button>
+            </div>
+        </div>
+
+        <!-- Section Title & Status Indicator -->
+        <div class="flex items-center justify-between mb-6 pb-2 border-b border-slate-200/60">
+            <div class="flex items-center gap-2">
+                <span class="text-xl">🧠</span>
+                <h2 id="section-heading" class="text-xl font-bold text-slate-800">AI 協思</h2>
+                <span id="card-count" class="text-xs bg-slate-200 text-slate-600 px-2 py-0.5 rounded-full font-semibold ml-1">0</span>
+            </div>
+            
+            <div class="flex items-center gap-3">
+                <span id="data-status" class="text-xs text-slate-400 flex items-center gap-1.5">
+                    <i class="fa-solid fa-arrows-rotate animate-spin text-blue-500"></i> 讀取 Google Sheet 中...
+                </span>
+                <button id="sync-btn" title="重新讀取資料" class="text-xs text-slate-500 hover:text-blue-600 bg-white border border-slate-200 hover:border-slate-300 px-2.5 py-1 rounded-md transition-all shadow-sm">
+                    <i class="fa-solid fa-rotate-right mr-1"></i>重新同步
+                </button>
+            </div>
+        </div>
+
+        <!-- Cards Grid Area -->
+        <div id="cards-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            <!-- Cards will be populated here dynamically -->
+        </div>
+
+        <!-- Empty State -->
+        <div id="empty-state" class="hidden text-center py-16 bg-white rounded-2xl shadow-sm border border-slate-100 my-4">
+            <div class="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-4 text-slate-400">
+                <i class="fa-solid fa-magnifying-glass text-2xl"></i>
+            </div>
+            <h3 class="text-lg font-bold text-slate-700">找不到符合條件的提示詞</h3>
+            <p class="text-sm text-slate-400 mt-1">請嘗試更換關鍵字或點擊「全部」標籤</p>
+            <button id="reset-filter-btn" class="mt-4 px-4 py-2 bg-blue-50 text-blue-600 font-medium text-xs rounded-lg hover:bg-blue-100 transition-colors">
+                重設篩選條件
+            </button>
+        </div>
+
+    </div>
+
+    <script>
+        // Target Google Sheet ID and CSV export URL
+        const SHEET_ID = '1T-bkBpkMPGaXmQ63nRaPMc8wybP9d4cNWE7KU54VKhg';
+        const GOOGLE_SHEET_CSV_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv`;
+
+        // Fallback static data matching screenshot items in case Google Sheet fetch gets blocked by CORS/network
+        const FALLBACK_DATA = [
+            {
+                id: 1,
+                category: "內容創作",
+                title: "意義單詞",
+                prompt: "將文章的重點部分，尋找一個代表性英文字母，並使這些字母的首字組合成一個具有意義的單詞（如「VISION」）"
+            },
+            {
+                id: 2,
+                category: "內容創作",
+                title: "品牌名稱",
+                prompt: "完成 ChatGPT 角色定義後，依據“品牌定義”與“產品介紹”發想5個產品名稱與標題（口號）。\n- 提示詞指令：描述品牌與產品，請列出 數字 個產品名稱與行銷標題建議。（*品牌定義*描述、*產品介紹*描述）\n- Prompt\n  - 我推出一個運動鞋品牌，今年會銷售一款新型跑步鞋"
+            },
+            {
+                id: 3,
+                category: "筆記精煉",
+                title: "長篇文章",
+                prompt: "為這篇長篇文章，進行以下四個步驟，每一個步驟都要提供給文章與標示出來\n第1、請為這篇長文件生成一份簡短摘要。\n第2、請基於上一個摘要，不要遺漏任何專有名詞、數字或關鍵人物，重新生成一份摘要。\n第3、現在，請將摘要中每一句話都濃縮成更簡潔的表達，同時保留精髓。"
+            },
+            {
+                id: 4,
+                category: "筆記精煉",
+                title: "書籍精煉",
+                prompt: "請對 @[檔名]\n啟動【終極煉金管線】，一次執行四步驟整合：\n第一步：全域架構導航 (Stage 01) 執行 stage-1-navigator，對精煉稿進行深度掃描，產出知識地圖與反直覺預警。\n存檔：01_Map_[主題簡稱].md。\n第二步：價值 DNA 診斷 (Stage 02)"
+            },
+            {
+                id: 5,
+                category: "筆記精煉",
+                title: "書籍精煉",
+                prompt: "將此書籍/文章進行深入拆解，輸出核心章節心智圖結構、核心價值主張，並萃取出 3 個可立即執行的行動方案與檢核表。"
+            },
+            {
+                id: 6,
+                category: "筆記精煉",
+                title: "提取練習",
+                prompt: "我剛讀完了關於 [填入具體段落標題] 的內容。現在請幫我進行深度研磨：\n\n1-底層邏輯拷問：針對這段內容的「運作原理」向我提問，測試我是否理解了「為什麼有效」，而非只是記住步驟。\n\n2-觀念驗證：如果這段概念有梅爾"
+            },
+            {
+                id: 7,
+                category: "內容創作",
+                title: "影片清理",
+                prompt: "你的角色是一位「逐字稿校對員」，不是編輯。\n任務：\n1-僅刪除口語填充詞、重複說法、明顯贅詞\n2-不得改寫句型、不得改變原意、不得加入新解釋\n規則：\n1-原句順序必須完全一致\n2-若刪除任何詞語，需確保前後銜"
+            },
+            {
+                id: 8,
+                category: "內容創作",
+                title: "影片清理",
+                prompt: "你的角色是一位「內容結構化整理員」，不是編輯、不是評論者。\n\n我會提供一段約 4000 字的影片逐字稿內容，請你在完全保留原作者語意與立場的前提下，\n進行「保留語意的濃縮」，將內容壓縮至 約 2000 字。全文用繁體中文呈現。"
+            },
+            {
+                id: 9,
+                category: "程式應用",
+                title: "代碼重構",
+                prompt: "請審視以下程式碼，針對可讀性、效能表現及潛在的安全漏洞提出改善建議，並提供重構後的完整程式碼。"
+            },
+            {
+                id: 10,
+                category: "簡報表達",
+                title: "簡報大綱",
+                prompt: "我需要製作一份關於 [簡報主題] 的 10 頁簡報，目標聽眾是 [聽眾背景]，請為我設計包含開場、核心論點、案例分析及結尾行動呼籲的大綱與每頁投影片重點。"
+            },
+            {
+                id: 11,
+                category: "文本優化",
+                title: "商務 Email",
+                prompt: "請將以下草稿改寫為專業、禮貌且條理分明的商務電子郵件，用語需體面切中要點，並保持良好的商務禮儀。"
+            },
+            {
+                id: 12,
+                category: "圖片生成",
+                title: "Midjourney 提示詞",
+                prompt: "Create a photorealistic, ultra-detailed image of a futuristic workspace with modern AI tools, natural lighting, cyberpunk elements, 8k resolution, cinematic lighting, photorealistic --ar 16:9 --v 6.0"
+            }
+        ];
+
+        // State Management
+        let promptData = [];
+        let selectedCategory = "全部";
+        let searchQuery = "";
+
+        // DOM elements
+        const cardsContainer = document.getElementById('cards-container');
+        const categoryTagsContainer = document.getElementById('category-tags');
+        const searchInput = document.getElementById('search-input');
+        const clearSearchBtn = document.getElementById('clear-search');
+        const sectionHeading = document.getElementById('section-heading');
+        const cardCountSpan = document.getElementById('card-count');
+        const dataStatus = document.getElementById('data-status');
+        const syncBtn = document.getElementById('sync-btn');
+        const emptyState = document.getElementById('empty-state');
+        const resetFilterBtn = document.getElementById('reset-filter-btn');
+
+        // Simple CSV parser supporting quotes and standard Google Sheet exports
+        function parseCSV(str) {
+            const arr = [];
+            let quote = false;
+            let col = '';
+            let row = [];
+
+            for (let c = 0; c < str.length; c++) {
+                let cc = str[c];
+                let nc = str[c+1];
+
+                if (cc === '"') {
+                    if (quote && nc === '"') {
+                        col += '"';
+                        c++;
+                    } else {
+                        quote = !quote;
+                    }
+                } else if (cc === ',' && !quote) {
+                    row.push(col.trim());
+                    col = '';
+                } else if ((cc === '\r' || cc === '\n') && !quote) {
+                    if (cc === '\r' && nc === '\n') {
+                        c++;
+                    }
+                    row.push(col.trim());
+                    if (row.length > 0 && row.some(item => item !== '')) {
+                        arr.push(row);
+                    }
+                    row = [];
+                    col = '';
+                } else {
+                    col += cc;
+                }
+            }
+            if (col || row.length > 0) {
+                row.push(col.trim());
+                if (row.some(item => item !== '')) {
+                    arr.push(row);
+                }
+            }
+            return arr;
+        }
+
+        async function fetchSheetData() {
+            dataStatus.innerHTML = `<i class="fa-solid fa-arrows-rotate animate-spin text-blue-500"></i> 讀取 Google Sheet 中...`;
+            
+            try {
+                const response = await fetch(GOOGLE_SHEET_CSV_URL);
+                if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                
+                const csvText = await response.text();
+                const parsedRows = parseCSV(csvText);
+
+                if (parsedRows.length > 1) {
+                    // Assuming columns: Category (0), Title (1), Prompt (2) or similar layout
+                    const items = [];
+                    const headers = parsedRows[0].map(h => h.toLowerCase());
+                    
+                    // Identify column indexes based on header or fallback to order
+                    let catIdx = -1;
+                    let titleIdx = -1;
+                    let contentIdx = -1;
+
+                    headers.forEach((h, idx) => {
+                        const headerLower = h.toLowerCase().trim();
+                        if (headerLower.includes('category') || headerLower.includes('分類') || headerLower.includes('標籤')) {
+                            catIdx = idx;
+                        } else if (headerLower.includes('title') || headerLower.includes('標題') || headerLower.includes('名稱')) {
+                            titleIdx = idx;
+                        } else if (headerLower.includes('content') || headerLower.includes('prompt') || headerLower.includes('內容') || headerLower.includes('提示') || headerLower.includes('指令') || headerLower.includes('text')) {
+                            contentIdx = idx;
+                        }
+                    });
+
+                    // Fallbacks if not explicitly matched by column name
+                    if (catIdx === -1) catIdx = 0;
+                    if (titleIdx === -1) titleIdx = 1;
+                    if (contentIdx === -1) contentIdx = parsedRows[0].length > 2 ? 2 : (titleIdx === 1 ? 2 : 1);
+
+                    for (let i = 1; i < parsedRows.length; i++) {
+                        const row = parsedRows[i];
+                        if (row.length >= 2) {
+                            const cat = row[catIdx] || "未分類";
+                            const title = row[titleIdx] || "無標題";
+                            const prompt = (row[contentIdx] !== undefined && row[contentIdx] !== '') ? row[contentIdx] : (row[2] || "");
+
+                            if (title !== "無標題" || prompt !== "") {
+                                items.push({
+                                    id: i,
+                                    category: cat.replace(/^"|"$/g, ''),
+                                    title: title.replace(/^"|"$/g, ''),
+                                    prompt: prompt.replace(/^"|"$/g, '')
+                                });
+                            }
+                        }
+                    }
+
+                    if (items.length > 0) {
+                        promptData = items;
+                        dataStatus.innerHTML = `<i class="fa-solid fa-cloud-check text-green-500"></i> 已連線至 Google Sheet (${items.length} 筆)`;
+                    } else {
+                        throw new Error("Parsed zero items");
+                    }
+                } else {
+                    throw new Error("CSV has insufficient rows");
+                }
+            } catch (err) {
+                console.warn("Could not load Google Sheet dynamically, using fallback preset data:", err);
+                promptData = FALLBACK_DATA;
+                dataStatus.innerHTML = `<i class="fa-solid fa-circle-check text-slate-400"></i> 使用內建預設資料庫 (${promptData.length} 筆)`;
+            }
+
+            renderCategoryTags();
+            renderCards();
+        }
+
+        function renderCategoryTags() {
+            // Extract unique categories
+            const categories = ["全部", ...new Set(promptData.map(item => item.category).filter(Boolean))];
+            
+            categoryTagsContainer.innerHTML = categories.map(cat => {
+                const isActive = cat === selectedCategory;
+                const activeClasses = "bg-blue-600 text-white shadow-sm ring-2 ring-blue-600/30";
+                const inactiveClasses = "bg-white text-slate-600 hover:bg-slate-50 border border-slate-200/80 hover:border-slate-300";
+                
+                return `
+                    <button onclick="selectCategory('${cat}')" 
+                            class="px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium transition-all ${isActive ? activeClasses : inactiveClasses}">
+                        ${cat}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        window.selectCategory = function(category) {
+            selectedCategory = category;
+            sectionHeading.textContent = category === "全部" ? "AI 協思" : category;
+            renderCategoryTags();
+            renderCards();
+        };
+
+        function renderCards() {
+            // Filter data based on category and search text
+            const filtered = promptData.filter(item => {
+                const matchesCategory = selectedCategory === "全部" || item.category === selectedCategory;
+                const matchesSearch = !searchQuery || 
+                    item.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
+                    item.prompt.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                    item.category.toLowerCase().includes(searchQuery.toLowerCase());
+                return matchesCategory && matchesSearch;
+            });
+
+            cardCountSpan.textContent = filtered.length;
+
+            if (filtered.length === 0) {
+                cardsContainer.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            } else {
+                emptyState.classList.add('hidden');
+            }
+
+            cardsContainer.innerHTML = filtered.map(item => {
+                // Escape HTML strings for safety
+                const safePrompt = escapeHtml(item.prompt);
+                const safeTitle = escapeHtml(item.title);
+                const safeCategory = escapeHtml(item.category);
+
+                return `
+                    <div class="bg-white rounded-2xl shadow-sm hover:shadow-md transition-all duration-200 border border-slate-100 flex flex-col justify-between overflow-hidden card-top-accent group">
+                        
+                        <!-- Card Body -->
+                        <div class="p-5 flex-1 flex flex-col">
+                            <!-- Category Badge -->
+                            <div>
+                                <span class="inline-block bg-sky-50 text-sky-600 text-[11px] font-semibold px-2.5 py-0.5 rounded-md mb-2">
+                                    ${safeCategory}
+                                </span>
+                            </div>
+
+                            <!-- Card Title -->
+                            <h3 class="text-base font-bold text-slate-800 mb-3 group-hover:text-blue-600 transition-colors">
+                                ${safeTitle}
+                            </h3>
+
+                            <!-- Prompt Content Box -->
+                            <div class="bg-slate-50/80 border border-slate-100 rounded-xl p-3.5 prompt-scroll overflow-y-auto max-h-48 min-h-[120px] flex-1 text-xs text-slate-600 leading-relaxed font-sans whitespace-pre-wrap selection:bg-blue-100">
+                                ${safePrompt}
+                            </div>
+                        </div>
+
+                        <!-- Card Footer / Copy Button -->
+                        <div class="px-5 pb-5 pt-1">
+                            <button onclick="copyPrompt(\`${escapeJsString(item.prompt)}\`)" 
+                                    class="w-full bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs sm:text-sm font-semibold py-2.5 rounded-xl shadow-sm hover:shadow transition-all flex items-center justify-center gap-2 group-active:scale-[0.98]">
+                                <i class="fa-regular fa-copy text-sm"></i>
+                                <span>複製 Prompt</span>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        window.copyPrompt = function(text) {
+            if (!text) return;
+
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(text).then(() => {
+                    showToast("已成功複製 Prompt 到剪貼簿！");
+                }).catch(err => {
+                    fallbackCopyTextToClipboard(text);
+                });
+            } else {
+                fallbackCopyTextToClipboard(text);
+            }
+        };
+
+        function fallbackCopyTextToClipboard(text) {
+            const textArea = document.createElement("textarea");
+            textArea.value = text;
+            textArea.style.top = "0";
+            textArea.style.left = "0";
+            textArea.style.position = "fixed";
+            textArea.style.opacity = "0";
+            document.body.appendChild(textArea);
+            textArea.focus();
+            textArea.select();
+
+            try {
+                const successful = document.execCommand('copy');
+                if (successful) {
+                    showToast("已成功複製 Prompt 到剪貼簿！");
+                } else {
+                    showToast("複製失敗，請手動複製");
+                }
+            } catch (err) {
+                showToast("複製失敗，請手動複製");
+            }
+
+            document.body.removeChild(textArea);
+        }
+
+        let toastTimeout;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            const toastMessage = document.getElementById('toast-message');
+            toastMessage.textContent = msg;
+
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            toast.classList.add('translate-y-0', 'opacity-100');
+
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.remove('translate-y-0', 'opacity-100');
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 2500);
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return str
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        function escapeJsString(str) {
+            if (!str) return '';
+            return str
+                .replace(/\\/g, '\\\\')
+                .replace(/`/g, '\\`')
+                .replace(/\$/g, '\\$')
+                .replace(/"/g, '\\"');
+        }
+
+        searchInput.addEventListener('input', (e) => {
+            searchQuery = e.target.value.trim();
+            if (searchQuery) {
+                clearSearchBtn.classList.remove('hidden');
+            } else {
+                clearSearchBtn.classList.add('hidden');
+            }
+            renderCards();
+        });
+
+        clearSearchBtn.addEventListener('click', () => {
+            searchInput.value = '';
+            searchQuery = '';
+            clearSearchBtn.classList.add('hidden');
+            renderCards();
+            searchInput.focus();
+        });
+
+        resetFilterBtn.addEventListener('click', () => {
+            searchInput.value = '';
+            searchQuery = '';
+            clearSearchBtn.classList.add('hidden');
+            selectCategory('全部');
+        });
+
+        syncBtn.addEventListener('click', () => {
+            fetchSheetData();
+        });
+
+        // Initialize application on window load
+        window.onload = function() {
+            fetchSheetData();
+        };
+    </script>
+</body>
+</html>
